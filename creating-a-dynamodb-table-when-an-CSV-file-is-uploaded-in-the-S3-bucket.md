@@ -1,0 +1,73 @@
+Here a CSV file is uploaded in the table and after the upload the lambda function will create a dynamodb table .
+
+Explanation :- This code is an AWS Lambda function written in Python. Its purpose is to read a CSV file from an S3 bucket, parse the data, and then create a DynamoDB table with the extracted information. Here's a breakdown of the code:
+
+code->
+import json
+import csv
+import boto3
+
+s3_client = boto3.client("s3")
+dynamodb = boto3.resource("dynamodb")
+table_name = "order"
+
+def lambda_handler(event, context):
+    for record in event['Records']:
+        # Extracting information from the S3 event
+        bucket_name = record['s3']['bucket']['name']
+        file_key = record['s3']['object']['key']
+
+        # Reading data from the S3 object
+        response = s3_client.get_object(Bucket=bucket_name, Key=file_key)
+        data = response['Body'].read().decode("utf-8")
+
+        # Splitting data into lines
+        csv_rows = csv.reader(data.splitlines(), delimiter='\t')
+
+        # Extracting header and data rows
+        header = next(csv_rows)
+        data_rows = list(csv_rows)
+        
+
+        # Creating DynamoDB table
+        create_dynamodb_table(header, data_rows)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps('Processing completed successfully!')
+    }
+
+def create_dynamodb_table(header, data_rows):
+    # Creating DynamoDB table
+    table = dynamodb.create_table(
+        TableName=table_name,
+        KeySchema=[
+            {'AttributeName': 'Row ID', 'KeyType': 'HASH'},
+        ],
+        AttributeDefinitions=[
+            {'AttributeName': 'Row ID', 'AttributeType': 'N'},
+        ],
+        ProvisionedThroughput={
+            'ReadCapacityUnits': 5,
+            'WriteCapacityUnits': 5,
+        }
+    )
+
+    # Waiting for the table to be created
+    table.meta.client.get_waiter('table_exists').wait(TableName=table_name)
+    #and header.index('Row ID') < len(data_rows)
+
+    # Adding data to DynamoDB
+    print("Header Values:", header)
+    for row in data_rows:
+        # Ensure 'RowID' is present in the header and has a corresponding value in the row
+        if 'Row ID' in header:
+            item = {'Row ID': int(row[header.index('Row ID')])}
+            item.update({header[i]: row[i] for i in range(len(header)) if i != header.index('Row ID')})
+            table.put_item(Item=item)
+        else:
+            print("Error: 'Row ID' not found in header or missing value in data row.")
+
+    print(f"DynamoDB table '{table_name}' created and populated.")
+
+
