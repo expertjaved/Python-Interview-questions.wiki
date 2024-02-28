@@ -4,11 +4,15 @@ Explanation :- This code is an AWS Lambda function written in Python. Its purpos
 
 code->
 import json
+
 import csv
+
 import boto3
 
 s3_client = boto3.client("s3")
+
 dynamodb = boto3.resource("dynamodb")
+
 table_name = "order"
 
 def lambda_handler(event, context):
