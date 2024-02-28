@@ -16,24 +16,34 @@ dynamodb = boto3.resource("dynamodb")
 table_name = "order"
 
 def lambda_handler(event, context):
+
     for record in event['Records']:
+
         # Extracting information from the S3 event
+
         bucket_name = record['s3']['bucket']['name']
+
         file_key = record['s3']['object']['key']
 
         # Reading data from the S3 object
+
         response = s3_client.get_object(Bucket=bucket_name, Key=file_key)
+
         data = response['Body'].read().decode("utf-8")
 
         # Splitting data into lines
+
         csv_rows = csv.reader(data.splitlines(), delimiter='\t')
 
         # Extracting header and data rows
+
         header = next(csv_rows)
+
         data_rows = list(csv_rows)
         
 
         # Creating DynamoDB table
+
         create_dynamodb_table(header, data_rows)
 
     return {
